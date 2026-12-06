@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rohilla Dental Clinic - Chaksu | Anjali AI Receptionist</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
+body{background:#f0f9ff;color:#0f172a}
+header{background:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 2px 12px rgba(0,0,0,.06);position:sticky;top:0;z-index:10}
+.logo{font-weight:800;font-size:20px;color:#0d9488} .logo span{color:#0f172a}
+.badge{background:#ccfbf1;color:#0f766e;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700}
+.hero{max-width:900px;margin:20px auto;padding:0 16px}
+.card{background:#fff;border-radius:24px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.07);text-align:center}
+.avatar{width:96px;height:96px;border-radius:50%;background:#0d9488;color:#fff;display:flex;align-items:center;justify-content:center;font-size:44px;margin:0 auto 12px;box-shadow:0 0 0 6px #ccfbf1}
+h1{font-size:26px} p.sub{color:#64748b;margin:8px 0 18px}
+.status{padding:8px 14px;border-radius:999px;display:inline-block;font-size:13px;font-weight:600;background:#fef3c7;color:#92400e}
+.status.listening{background:#dcfce7;color:#166534}
+.status.speaking{background:#dbeafe;color:#1e40af}
+#transcript{min-height:70px;background:#f8fafc;border-radius:16px;padding:14px;margin:16px 0;text-align:left;font-size:15px;line-height:1.6;border:1px dashed #cbd5e1}
+.btn{border:0;cursor:pointer;padding:16px 22px;border-radius:999px;font-size:16px;font-weight:700;width:100%;margin-top:8px}
+.btn-start{background:#0d9488;color:#fff} .btn-stop{background:#ef4444;color:#fff}
+.btn-wa{background:#25D366;color:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.info{background:#f8fafc;border-radius:16px;padding:14px;text-align:left} .info b{color:#0d9488}
+input{width:100%;padding:13px;border:1px solid #e2e8f0;border-radius:12px;margin-top:8px;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.chip{background:#f1f5f9;border:1px solid #e2e8f0;padding:8px 12px;border-radius:999px;font-size:13px;cursor:pointer}
+footer{text-align:center;color:#94a3b8;font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header><div class="logo">🦷 Rohilla Dental <span>Chaksu</span></div><div class="badge">● OPEN • 9 AM - 8 PM</div></header>
+<div class="hero">
+<div class="card">
+<div class="avatar">👩‍⚕️</div>
+<h1>Namaste, Main Anjali Hu</h1>
+<p class="sub">Rohilla Dental Clinic, Chaksu • Jaipur se 30km • Main Market</p>
+<div id="status" class="status">🎤 Start dabate hi me bolungi aur sunungi</div>
+<div id="transcript">👋 Yahan aapki baat aur mera jawab dikhega...<br><br><b>Try karo:</b> "Fees kitni hai?" • "Clinic kahan hai?" • "Sunday open hai?" • "Appointment book karni hai"</div>
+<button id="startBtn" class="btn btn-start" onclick="startAnjali()">🎙️ Anjali se Baat Karo - Start</button>
+<button class="btn btn-stop" onclick="stopAnjali()" style="display:none" id="stopBtn">⏹️ Baat Band Karo</button>
+<div class="chips">
+<span class="chip" onclick="ask('Fees kitni hai?')">💰 Fees kitni hai?</span>
+<span class="chip" onclick="ask('Clinic kahan hai?')">📍 Clinic kahan hai?</span>
+<span class="chip" onclick="ask('Sunday open hai kya?')">🕒 Sunday open hai?</span>
+<span class="chip" onclick="ask('Appointment kaise book karu?')">📅 Appointment</span>
+</div>
+</div>
+<div class="grid">
+<div class="info"><b>💰 Fees</b><br>Consultation: ₹300<br>Scaling: ₹800 se start</div>
+<div class="info"><b>🕒 Timing</b><br>Mon-Fri: 9 AM - 8 PM<br>Sat: 9 AM - 6 PM<br>Sun: Closed</div>
+<div class="info"><b>📍 Location</b><br>Chaksu Main Market,<br>Jaipur, Rajasthan</div>
+<div class="info"><b>👨‍⚕️ Doctor</b><br>Dr. Rohilla<br>Main Dentist - Chaksu</div>
+</div>
+<div class="card" style="margin-top:16px">
+<h3>📅 Appointment Book Karo</h3>
+<input id="pName" placeholder="Aapka Naam - jaise Pranay">
+<input id="pPhone" placeholder="Mobile Number - 10 digit">
+<input id="pTime" placeholder="Kab aana hai? - jaise Kal 11 baje">
+<button class="btn btn-start" onclick="book()">✅ Appointment Confirm Karo</button>
+<button class="btn btn-wa" onclick="sendWA()">💬 WhatsApp par Bhejo</button>
+<p style="font-size:12px;color:#64748b;margin-top:10px">Note: Ye demo me browser me hi save hota hai. Clinic ka asli number daalne par WhatsApp par jayega.</p>
+</div>
+</div>
+<footer>Rohilla Dental Clinic - Chaksu • Powered by Anjali AI Receptionist • No API Key Needed</footer>
+<script>
+let rec=null, speaking=false, started=false;
+const synth = window.speechSynthesis;
+function speak(text){
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang='hi-IN'; u.rate=0.95; u.pitch=1.05;
+  // Hindi female voice dhoondo, nahi mili to default
+  const voices = synth.getVoices();
+  const hv = voices.find(v=>v.lang.includes('hi')&&v.name.toLowerCase().includes('female')) || voices.find(v=>v.lang.includes('hi')) || voices.find(v=>v.lang.includes('en-IN'));
+  if(hv) u.voice=hv;
+  u.onstart=()=>{document.getElementById('status').textContent='🔊 Anjali bol rahi hai...'; document.getElementById('status').className='status speaking';};
+  u.onend=()=>{if(started) listen();};
+  synth.speak(u);
+}
+function getAnswer(q){
+  q=q.toLowerCase();
+  if(q.includes('fees')||q.includes('charge')||q.includes('kitni')||q.includes('price')||q.includes('paisa')) return "Consultation fees 300 rupaye hai, aur scaling 800 rupaye se start hai. Aap kab aana chahenge?";
+  if(q.includes('kahan')||q.includes('location')||q.includes('address')||q.includes('kidhar')) return "Hum Chaksu main market me hain, Jaipur se 30 kilometer distance pe. Rohilla Dental ke naam se board laga hai, aapko aasani se mil jayega.";
+  if(q.includes('sunday')||q.includes('ravivar')||q.includes('band')) return "Sunday ko clinic band rehta hai, par emergency ho toh message chhod dijiye, Dr. Rohilla subah aapko call back karenge.";
+  if(q.includes('time')||q.includes('timing')||q.includes('khula')||q.includes('kab')) return "Clinic Monday se Friday subah 9 baje se raat 8 baje tak khula hai. Saturday ko 9 se 6 tak, aur Sunday band hai.";
+  if(q.includes('appointment')||q.includes('book')||q.includes('milna')) return "Bilkul, aap apna naam aur time bata dijiye, main Dr. Rohilla ke liye note kar leti hu. Neeche form me bhi bhar sakte hain.";
+  if(q.includes('hello')||q.includes('hi')||q.includes('namaste')||q.includes('hey')) return "Namaste! Rohilla Dental Clinic Chaksu me aapka swagat hai. Bataiye, daant me dard hai, ya appointment book karni hai?";
+  if(q.includes('dard')||q.includes('pain')||q.includes('tooth')) return "Oh, daant me dard hai toh der mat kijiye. Aap aaj hi aa jaiye, main Dr. Rohilla ko bol dungi. Thanda paani se bachiye aur zyada meetha mat khaiye.";
+  if(q.includes('doctor')||q.includes('rohilla')) return "Dr. Rohilla hamare main dentist hain, Chaksu clinic ke owner. Wo bahut experienced hain, aap bilkul tension mat lijiye.";
+  if(q.includes('thank')||q.includes('dhanyavad')||q.includes('shukriya')) return "Aapka bahut bahut dhanyavad! Aapka muskaan hamari zimmedari hai. Phir milte hain, Rohilla Dental me.";
+  return "Samajh gayi, aapne ye pucha hai. Clinic ki fees 300 rupaye hai, timing subah 9 se raat 8 tak hai. Appointment ke liye apna naam aur time bata dijiye, main note kar leti hu.";
+}
+function listen(){
+  if(!started) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ document.getElementById('transcript').innerHTML='⚠️ Aapka browser voice sunne ko support nahi karta. Chrome me kholo.'; return; }
+  rec = new SR(); rec.lang='hi-IN'; rec.interimResults=false; rec.continuous=false;
+  rec.onstart=()=>{document.getElementById('status').textContent='🎧 Sun rahi hu... boliye'; document.getElementById('status').className='status listening';};
+  rec.onresult=(e)=>{
+    const text = e.results[0][0].transcript;
+    const ans = getAnswer(text);
+    document.getElementById('transcript').innerHTML = `<b>🧑 Aap:</b> ${text}<br><br><b>👩‍⚕️ Anjali:</b> ${ans}`;
+    speak(ans);
+  };
+  rec.onerror=()=>{ if(started) setTimeout(listen, 800); };
+  rec.onend=()=>{};
+  try{ rec.start(); }catch(e){}
+}
+function startAnjali(){
+  started=true;
+  document.getElementById('startBtn').style.display='none';
+  document.getElementById('stopBtn').style.display='block';
+  // STEP 1 - PEHLE GREET KAREGI, PHIR SUNEGI
+  speak("Namaste, Rohilla Dental Clinic Chaksu me aapka swagat hai. Main Anjali bol rahi hu, bataiye kaise madad kar sakti hu?");
+  document.getElementById('transcript').innerHTML = `<b>👩‍⚕️ Anjali:</b> Namaste, Rohilla Dental Clinic Chaksu me aapka swagat hai. Main Anjali bol rahi hu, bataiye kaise madad kar sakti hu?`;
+}
+function stopAnjali(){ started=false; synth.cancel(); if(rec) rec.stop(); document.getElementById('startBtn').style.display='block'; document.getElementById('stopBtn').style.display='none'; document.getElementById('status').textContent='Baat band ho gayi. Dobara Start dabaiye.'; }
+function ask(q){ document.getElementById('transcript').innerHTML=`<b>🧑 Aap:</b> ${q}<br><br><b>👩‍⚕️ Anjali:</b> ${getAnswer(q)}`; speak(getAnswer(q)); }
+function book(){ const n=document.getElementById('pName').value, p=document.getElementById('pPhone').value, t=document.getElementById('pTime').value; if(!n||!p){ alert('Naam aur Number bharo'); return; } const msg=`Dhanyavad ${n} ji! Aapki appointment ${t||'kal subah'} ke liye note kar li hai. Dr. Rohilla aapko ${p} par call karenge.`; document.getElementById('transcript').innerHTML=`<b>👩‍⚕️ Anjali:</b> ${msg}`; speak(msg); }
+function sendWA(){ const n=document.getElementById('pName').value||'Patient', p=document.getElementById('pPhone').value||'', t=document.getElementById('pTime').value||''; const txt=encodeURIComponent(`Hello Rohilla Dental, Mera naam ${n} hai. Mujhe appointment book karni hai. Time: ${t}. Mera number: ${p}`); window.open(`https://wa.me/91XXXXXXXXXX?text=${txt}`,'_blank'); }
+// Voice load hone ke liye
+window.speechSynthesis.onvoiceschanged=()=>{};
+</script>
+</body>
+</html>
