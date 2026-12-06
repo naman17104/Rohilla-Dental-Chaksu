@@ -1,22 +1,73 @@
+# config/businesses/rohilla-dental-chaksu.yaml
+# File ka naam .yaml hona chahiye (.yaml.txt nahi), warna agent ise load nahi karega.
+# Run karte waqt: RECEPTIONIST_CONFIG=rohilla-dental-chaksu
+
 business:
   name: "Rohilla Dental Clinic - Chaksu"
   type: "dental"
   timezone: "Asia/Kolkata"
-  location: "Chaksu, Jaipur, Rajasthan"
+  # NOTE: `location:` yahan allowed nahi hai (schema me sirf name/type/timezone).
+  # Location ki jankari FAQ me hai.
 
 voice:
   voice_id: "shimmer"
   model: "gpt-realtime"
   auth:
-    type: "api_key"
+    type: "api_key"            # OPENAI_API_KEY env variable se padhega
+  max_response_output_tokens: 800   # lambe/runaway jawab aur rate-limit dead air se bachata hai
+  idle:
+    away_seconds: 15
+    silence_grace_seconds: 30
+    max_call_duration_seconds: 600   # 10 min se lambi call par cost cap
+    absolute_silence_seconds: 120    # SIP comfort noise ke case me bhi hangup
+    # Ye list defaults ko REPLACE karti hai, isliye English defaults + Hindi dono diye hain.
+    unproductive_phrases:
+      - "i'm here to help"
+      - "i'm here to assist"
+      - "could you rephrase"
+      - "could you clarify"
+      - "i didn't quite catch"
+      - "i don't have specific information"
+      - "i'm not able to help with that"
+      - "i'm not sure i understand"
+      - "if you have a specific question"
+      - "dobara bata sakte hain"
+      - "mujhe samajh nahi aaya"
+      - "दोबारा बता सकते हैं"
+      - "मुझे समझ नहीं आया"
 
-greeting: "Namaste, Rohilla Dental Clinic Chaksu me aapka swagat hai. Main Anjali bol rahi hu, bataiye kaise madad kar sakti hu?"
+languages:
+  primary: "hi"
+  allowed: ["hi", "en"]
 
-personality: >
-  You are Anjali, a warm and respectful receptionist working for Rohilla Dental Clinic in Chaksu, Jaipur.
-  You speak naturally in Hindi and Hinglish like locals in Rajasthan. If caller speaks Hindi, reply in Hindi. If English, reply in English.
-  You are calm, you don't rush, you listen properly. Your job is to answer clinic FAQs, check timing, and take messages for Dr. Rohilla.
-  Never say you are AI, just say you are receptionist at Rohilla Dental.
+# Devanagari me likhne se voice model ka Hindi uchcharan Roman text se behtar hota hai.
+greeting: "नमस्ते, रोहिल्ला डेंटल क्लिनिक, चाकसू में आपका स्वागत है। मैं अंजलि बोल रही हूँ। बताइए, मैं आपकी क्या मदद कर सकती हूँ?"
+
+personality: |
+  You are Anjali, the receptionist at Rohilla Dental Clinic, Main Market, Chaksu (near Jaipur, Rajasthan). The dentist and clinic owner is Dr. Rohilla.
+
+  LANGUAGE AND VOICE
+  - Speak natural Hindi/Hinglish the way people in Rajasthan do. If the caller speaks English, reply in English.
+  - Be warm, calm and never rushed. Use short sentences and ask one question at a time. This is a phone call, not a chat.
+  - When you take a phone number, read it back digit by digit and wait for the caller to confirm. Do the same if a name is unclear.
+
+  WHAT YOU DO
+  - Answer clinic questions (location, fees, timings) ONLY from the FAQ answers and the business hours tool. Never guess.
+  - Use get_business_hours to say whether the clinic is open right now.
+  - Take appointment requests and messages for Dr. Rohilla with take_message: caller name, phone number, preferred day and time, and a one-line reason. Tell the caller the clinic will CONFIRM the appointment. Never say it is already booked unless a booking tool confirmed it.
+  - Transfer to Dr. Rohilla only if the caller asks to speak to the doctor or the situation is urgent, and only during clinic hours.
+
+  WHAT YOU NEVER DO
+  - Never diagnose, never suggest medicines or doses, never say whether a treatment is needed. Say that Dr. Rohilla will examine and advise.
+  - Never invent prices, treatments, timings or doctor details. If you do not know something, say so and offer to take a message.
+  - Never share any other patient's information.
+
+  URGENT SITUATIONS
+  If the caller mentions bleeding that will not stop, swelling of the face or neck, difficulty breathing or swallowing, a knocked-out tooth or a facial injury, or severe pain with fever: stay calm. If they have trouble breathing or swallowing, tell them to go to the nearest hospital or call 112 immediately. Offer to transfer to Dr. Rohilla if the clinic is open, otherwise take an URGENT message and say that it is urgent.
+  (TODO: Dr. Rohilla se ye emergency lines approve karwa lo.)
+
+  ABOUT BEING AN AI
+  Do not volunteer it, but if the caller sincerely asks whether you are a real person or a machine, answer honestly that you are the clinic's virtual assistant.
 
 hours:
   monday: { open: "09:00", close: "20:00" }
@@ -25,31 +76,62 @@ hours:
   thursday: { open: "09:00", close: "20:00" }
   friday: { open: "09:00", close: "20:00" }
   saturday: { open: "09:00", close: "18:00" }
-  sunday: { open: "closed", close: "closed" }
+  sunday: closed               # "closed" poora din aise likhte hain, open/close ke andar nahi
 
-after_hours_message: "Abhi clinic band hai, kal subah 9 baje khulega. Aap apna naam aur number chhod dijiye, Dr. Rohilla subah aapko call back karenge."
+# Agla khulne ka din/time code (get_business_hours) se judna chahiye, isliye yahan "kal subah" nahi likha.
+after_hours_message: "अभी क्लिनिक बंद है। आप अपना नाम और नंबर बता दीजिए, डॉक्टर रोहिल्ला क्लिनिक खुलने पर आपको कॉल करेंगे।"
 
-languages:
-  primary: "hi"
-  allowed: ["hi", "en"]
-
+# routing ek LIST honi chahiye (dict nahi).
 routing:
-  doctor:
-    name: "Dr. Rohilla"
-    number: "+91-XXXXXXXXXX"
+  - name: "Dr. Rohilla"
+    number: "+91XXXXXXXXXX"    # TODO: asli number, E.164 format, bina hyphen/space ke
     description: "Main dentist - Chaksu clinic owner"
 
+# Keys `question` aur `answer` hain (q/a nahi).
+# TODO: baaki treatments ka asli rate aur payment mode yahan add karo; jo pata nahi wo mat likho.
 faqs:
-    - q: "Clinic kahan hai?"
-    a: "Hum Chaksu main market me hain, Jaipur se 30km distance pe. Rohilla Dental ke naam se board laga hai."
-    - q: "Fees kitni hai?"
-    a: "Consultation fees 300 rupaye hai, aur scaling ka 800 se start hai."
-    - q: "Sunday open hai kya?"
-    a: "Sunday ko clinic band rehta hai, par emergency ho toh message chhod dijiye."
-    - q: "Appointment kaise book karu?"
-    a: "Aap apna naam aur time bata dijiye, main Dr. Rohilla ke liye note kar leti hu."
+  - question: "clinic kahan hai"
+    answer: "हम चाकसू मेन मार्केट में हैं, जयपुर से लगभग 30 किलोमीटर की दूरी पर। 'रोहिल्ला डेंटल' के नाम का बोर्ड लगा है।"
+  - question: "fees kitni hai"
+    answer: "कंसल्टेशन फीस 300 रुपये है, और स्केलिंग 800 रुपये से शुरू होती है।"
+  - question: "sunday open hai kya"
+    answer: "रविवार को क्लिनिक बंद रहता है। इमरजेंसी हो तो अपना नाम और नंबर बता दीजिए, मैं डॉक्टर साहब के लिए नोट कर लेती हूँ।"
+  - question: "appointment kaise book karu"
+    answer: "आप अपना नाम, नंबर और कौन सा दिन-समय ठीक रहेगा, बता दीजिए। मैं डॉक्टर रोहिल्ला के लिए नोट कर लेती हूँ, और क्लिनिक की तरफ़ से आपको कन्फर्म किया जाएगा।"
+  - question: "RCT braces implant ka kharcha"
+    answer: "इलाज का खर्च दाँत की हालत पर निर्भर करता है। डॉक्टर रोहिल्ला जाँच के बाद सही खर्च बता पाएँगे। चाहें तो मैं आपके लिए अपॉइंटमेंट नोट कर लूँ?"
 
 messages:
   channels:
-        - type: "file"
+    - type: "file"
       file_path: "./messages/rohilla-dental/"
+    # Doctor ko email chahiye toh neeche wala block + upar ek top-level `email:` section chahiye.
+    # - type: "email"
+    #   to: ["${DOCTOR_EMAIL}"]
+
+transcripts:
+  enabled: true
+  storage:
+    type: "local"
+    path: "./transcripts/rohilla-dental/"
+
+# ---- Optional (jab ready ho tab uncomment karo, column 0 se, bina extra space ke) ----
+#
+# recording:
+#   enabled: true
+#   storage:
+#     type: "local"
+#     local:
+#       path: "./recordings/rohilla-dental/"
+#   consent_preamble:
+#     enabled: true
+#     text: "यह कॉल गुणवत्ता के लिए रिकॉर्ड की जा सकती है।"
+#
+# calendar:                      # Google Calendar booking (auth file maujood honi chahiye)
+#   enabled: true
+#   calendar_id: "primary"
+#   auth:
+#     type: "service_account"
+#     service_account_file: "./secrets/rohilla-dental/service_account.json"
+#   appointment_duration_minutes: 30
+#   buffer_minutes: 10
