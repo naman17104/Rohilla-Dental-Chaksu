@@ -23,7 +23,7 @@ from livekit.agents import (
     AgentServer, AgentSession, Agent, RunContext,
     function_tool, room_io, get_job_context,
 )
-from livekit.plugins import google, noise_cancellation
+from livekit.plugins import openai, noise_cancellation
 
 from receptionist.booking.availability import find_slots
 from receptionist.booking.models import SlotProposal
@@ -48,7 +48,7 @@ _LIVEKIT_OPERATION_TIMEOUT_SECONDS = 10.0
 
 
 def _build_realtime_model_kwargs(voice_config, api_key: str | None) -> dict:
-    """Assemble constructor kwargs for google.beta.realtime.RealtimeModel.
+    """Assemble constructor kwargs for openai.realtime.RealtimeModel.
 
     `reasoning` and `max_response_output_tokens` are only included when the
     business config requests them AND the installed livekit-plugins-openai
@@ -69,7 +69,7 @@ def _build_realtime_model_kwargs(voice_config, api_key: str | None) -> dict:
         "api_key": api_key,
     }
     supported = inspect.signature(
-        google.beta.realtime.RealtimeModel.__init__
+        openai.realtime.RealtimeModel.__init__
     ).parameters
 
     if voice_config.reasoning_effort is not None and "reasoning" in supported:
@@ -631,6 +631,32 @@ def _cap(field: str, value: str | None, *, call_id: str | None = None) -> str | 
         extra=extra,
     )
     return value[:limit]
+
+
+_DAY_ATTRS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+_HI_DAYS = ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"]
+
+
+def _next_opening(hours, now: datetime):
+    """Return the next datetime the business opens after `now`, or None."""
+    for offset in range(8):
+        day = now + timedelta(days=offset)
+        h = getattr(hours, _DAY_ATTRS[day.weekday()])
+        if h is None:
+            continue
+        opens = day.replace(
+            hour=int(h.open[:2]), minute=int(h.open[3:]), second=0, microsecond=0
+        )
+        if opens > now:
+            return opens
+    return None
+
+
+def _next_opening_text(hours, now: datetime) -> str:
+    nxt = _next_opening(hours, now)
+    if nxt is None:
+        return ""
+    return f" Next opening: {_HI_DAYS[nxt.weekday()]} {nxt.strftime('%I:%M %p')}."
 
 
 _WEEKDAYS = {
@@ -1402,7 +1428,10 @@ class Receptionist(Agent):
             if question.lower() in faq.question.lower() or faq.question.lower() in question.lower():
                 self.lifecycle.record_faq_answered(faq.question)
                 return faq.answer
-        return "No exact FAQ match found. Use your knowledge from the system prompt to answer."
+        return (
+            "No FAQ match. Do NOT guess. Tell the caller you do not have this "
+            "information and offer to take a message for Dr. Rohilla with take_message."
+        )
 
     @function_tool()
     async def transfer_call(self, ctx: RunContext, department: str) -> str:
@@ -2129,12 +2158,18 @@ class Receptionist(Agent):
         day_hours = getattr(self.config.hours, day_name)
 
         if day_hours is None:
-            return f"The business is closed today ({now.strftime('%A')}). {self.config.after_hours_message}"
+            return (
+                f"The business is closed today ({now.strftime('%A')})."
+                f"{_next_opening_text(self.config.hours, now)} {self.config.after_hours_message}"
+            )
 
         current_time = now.strftime("%H:%M")
         if day_hours.open <= current_time <= day_hours.close:
             return f"The business is currently open. Today's hours are {day_hours.open} to {day_hours.close}."
-        return f"The business is currently closed. Today's hours are {day_hours.open} to {day_hours.close}. {self.config.after_hours_message}"
+        return (
+            f"The business is currently closed. Today's hours are {day_hours.open} to {day_hours.close}."
+            f"{_next_opening_text(self.config.hours, now)} {self.config.after_hours_message}"
+        )
 
     @function_tool()
     async def check_availability(
@@ -2479,7 +2514,7 @@ async def handle_call(ctx: agents.JobContext):
     realtime_kwargs = _build_realtime_model_kwargs(
         config.voice, api_key=await resolve_voice_bearer_async(config.voice.auth),
     )
-    realtime_model = google.beta.realtime.RealtimeModel(**realtime_kwargs)
+    realtime_model = openai.realtime.RealtimeModel(**realtime_kwargs)
     _apply_realtime_options(realtime_model, config.voice)
     session = AgentSession(
         llm=realtime_model,
@@ -2756,10 +2791,6 @@ async def handle_call(ctx: agents.JobContext):
         )
     _bc("setup_complete", lifecycle.metadata.call_id)
 
-from livekit.agents import WorkerOptions, cli
 
 if __name__ == "__main__":
-    cli.run_app(WorkerOptions(
-       entrypoint_fnc=handle_call,
-        agent_name="receptionist"
-    ))
+    _run_agent_cli()
